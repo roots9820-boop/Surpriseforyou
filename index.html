@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Birthday Surprise</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600&family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        .font-cursive { font-family: 'Dancing Script', cursive; }
+        body { font-family: 'Poppins', sans-serif; background-color: #d53369; margin: 0; overflow-x: hidden; }
+
+        /* Centering Wrapper */
+        .birthday-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            width: 100vw;
+            position: relative;
+            padding: 20px;
+        }
+
+        /* 3D Card Setup - RESPONSIVE SIZING */
+        .card-container { 
+            perspective: 2000px; 
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+            z-index: 20;
+        }
+
+        .card { 
+            width: 340px; /* Default for mobile */
+            height: 480px; 
+            position: relative; 
+            transform-style: preserve-3d; 
+            transition: transform 1.2s cubic-bezier(0.4, 0, 0.2, 1); 
+            cursor: pointer;
+            transform-origin: center; 
+        }
+
+        /* Larger card for Desktop */
+        @media (min-width: 768px) {
+            .card { width: 380px; height: 550px; }
+        }
+
+        .card.open { transform: rotateY(-180deg); }
+
+        .card-face { 
+            position: absolute; 
+            width: 100%; 
+            height: 100%; 
+            backface-visibility: hidden; 
+            border-radius: 20px; 
+            box-shadow: 0 20px 50px rgba(0,0,0,0.3); 
+            display: flex; 
+            flex-direction: column; 
+            padding: 25px; 
+        }
+
+        .card-front { background-color: #dd0d33; z-index: 2; justify-content: center; align-items: center; border: 6px solid white; }
+        .card-back { background-color: #fffafa; transform: rotateY(180deg); z-index: 1; justify-content: flex-start; border: 1px solid #eee; }
+
+        .fade-out { opacity: 0; pointer-events: none; transition: opacity 0.6s ease-out; }
+        
+        /* Floating Animations */
+        .floating { animation: float 3s ease-in-out infinite; }
+        @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-20px); } }
+
+        /* Staggered Reveal */
+        .reveal-img {
+            opacity: 0;
+            transform: scale(0.5);
+            transition: all 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .birthday-active .reveal-img { opacity: 1; transform: scale(1); }
+        .birthday-active .img-1 { transform: scale(1) rotate(-6deg); transition-delay: 0.2s; }
+        .birthday-active .img-2 { transform: scale(1) rotate(4deg); transition-delay: 0.4s; }
+        .birthday-active .img-3 { transform: scale(1) rotate(3deg); transition-delay: 0.6s; }
+        .birthday-active .img-4 { transform: scale(1) rotate(-5deg); transition-delay: 0.8s; }
+
+        /* Responsive Corner Images */
+        .corner-img { 
+            position: absolute; 
+            width: 120px; /* Small for mobile */
+            height: auto; 
+            border: 4px solid white; 
+            border-radius: 1rem; 
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2); 
+            z-index: 10; 
+        }
+
+        @media (min-width: 768px) {
+            .corner-img { width: 180px; border-width: 6px; }
+        }
+
+        /* Hearts */
+        .heart { position: absolute; color: #ff4d6d; font-size: 20px; pointer-events: none; animation: heartFloat 4s linear forwards; z-index: 5; opacity: 0; }
+        @keyframes heartFloat {
+            0% { transform: translateY(0) scale(1); opacity: 0; }
+            10% { opacity: 0.8; }
+            100% { transform: translateY(-100vh) scale(1.5); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+
+    <audio id="birthday-music" loop preload="auto">
+        <source src="bairaagi-bareilly-ki-barfi-128-kbps-h82qa2jj_xXTkJAOZ.mp3" type="audio/mpeg">
+    </audio>
+
+    <div id="cover-screen" class="fixed inset-0 z-50 flex flex-col items-center justify-center text-center p-6 bg-[#d53369] text-white transition-opacity duration-700">
+        <div class="text-7xl md:text-9xl mb-6 floating">🎁</div>
+        <h1 class="text-3xl md:text-6xl font-cursive mb-2">A surprise for someone special...</h1>
+        <button onclick="showIntermediate()" class="px-10 py-3 md:px-12 md:py-4 bg-white text-[#d53369] rounded-full font-bold text-xl md:text-2xl shadow-2xl hover:scale-105 active:scale-95 transition-all mt-6">
+            Open it ✨
+        </button>
+    </div>
+
+    <div id="intermediate-screen" class="hidden fixed inset-0 z-40 flex flex-col items-center justify-center text-center p-6 bg-[#d53369] text-white">
+        <h2 id="question-text" class="text-2xl md:text-5xl font-cursive mb-12">Want to see what I made for you?</h2>
+        <div class="flex flex-col sm:flex-row gap-4 sm:gap-6">
+            <button onclick="startCelebration()" class="w-40 sm:w-auto px-10 py-3 bg-white text-[#d53369] rounded-full font-bold text-xl shadow-lg">Yes!</button>
+            <button id="no-button" onclick="handleNoClick()" class="w-40 sm:w-auto px-10 py-3 bg-transparent border-2 border-white text-white rounded-full font-bold text-xl">No</button>
+        </div>
+    </div>
+
+    <div id="birthday-page" class="hidden fixed inset-0 bg-white overflow-hidden">
+        <div id="wrapper" class="birthday-wrapper">
+            <h1 class="text-4xl md:text-7xl font-cursive text-[#d53369] mb-4 animate-bounce text-center z-30 relative">Happy Birthday Zoya mommy bull!</h1>
+
+            <img src="photo_2025-12-28_21-24-43.jpg" class="corner-img reveal-img img-1 top-4 left-4 md:top-10 md:left-10">
+            <img src="photo_2025-12-29_17-57-56.jpg" class="corner-img reveal-img img-2 top-4 right-4 md:top-10 md:right-10">
+            <img src="photo_2025-12-29_17-58-05.jpg" class="corner-img reveal-img img-3 bottom-4 left-4 md:bottom-10 md:left-10">
+            <img src="photo_2025-12-29_17-58-10.jpg" class="corner-img reveal-img img-4 bottom-4 right-4 md:bottom-10 md:right-10">
+
+            <div class="card-container">
+                <div id="birthday-card" class="card" onclick="toggleCard()">
+                    <div class="card-face card-front">
+                        <div class="text-7xl md:text-8xl mb-6">💖</div>
+                        <p class="text-white font-cursive text-3xl md:text-4xl">To My Mommy</p>
+                        <p class="text-white text-xs mt-10 opacity-80 italic">Click to open 📖</p>
+                    </div>
+                    <div class="card-face card-back shadow-inner overflow-y-auto">
+                        <h2 class="text-[#d53369] font-cursive text-2xl md:text-3xl mb-4 border-b pb-2">To You!</h2>
+                        <p class="text-gray-700 text-sm md:text-lg leading-relaxed italic text-left">
+                           Happy Birthday! Zoya mommy <br><br>
+                        From the first day we met, I felt a special connection with you.
+                        You are my priority and my special one for sure <br><br>
+                        I wish I could entertain you always and keep you happy forever
+                        I wish all your dreams come true. 
+                        On your special day, I want to remind you how much you mean to me.
+                        </p>
+                        <div class="mt-auto text-right pt-4">
+                            <p class="text-[#d53369] font-cursive text-xl md:text-2xl">— Forever your slave Srikar</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <p class="mt-4 text-gray-400 text-xs md:text-sm animate-pulse z-30 relative">Click the card to read it</p>
+        </div>
+    </div>
+
+    <script>
+        function showIntermediate() {
+            document.getElementById('cover-screen').classList.add('fade-out');
+            setTimeout(() => {
+                document.getElementById('cover-screen').style.display = 'none';
+                document.getElementById('intermediate-screen').classList.remove('hidden');
+            }, 600);
+        }
+
+        function handleNoClick() {
+            document.getElementById('question-text').innerText = "Pleasee yess click kardoo🙏";
+            const noBtn = document.getElementById('no-button');
+            noBtn.innerText = "Yes";
+            noBtn.onclick = startCelebration;
+        }
+
+        function startCelebration() {
+            const music = document.getElementById('birthday-music');
+            music.play().catch(e => console.log("Audio play blocked", e));
+            document.getElementById('intermediate-screen').classList.add('fade-out');
+            setTimeout(() => {
+                document.getElementById('intermediate-screen').style.display = 'none';
+                document.getElementById('birthday-page').classList.remove('hidden');
+                document.getElementById('wrapper').classList.add('birthday-active');
+                fireSideCannons();
+                setInterval(createHeart, 400);
+            }, 600);
+        }
+
+        function createHeart() {
+            const heart = document.createElement('div');
+            heart.classList.add('heart');
+            heart.innerHTML = '❤️';
+            heart.style.left = Math.random() * 100 + 'vw';
+            heart.style.top = '100vh';
+            heart.style.animationDuration = (Math.random() * 2 + 3) + 's';
+            document.body.appendChild(heart);
+            setTimeout(() => heart.remove(), 5000);
+        }
+
+        function toggleCard() {
+            const card = document.getElementById('birthday-card');
+            card.classList.toggle('open');
+            if (card.classList.contains('open')) {
+                 confetti({ particleCount: 60, spread: 80, origin: { y: 0.7 } });
+            }
+        }
+
+        function fireSideCannons() {
+            const end = Date.now() + (4 * 1000);
+            (function frame() {
+                confetti({ particleCount: 2, angle: 60, spread: 55, origin: { x: 0, y: 0.8 } });
+                confetti({ particleCount: 2, angle: 120, spread: 55, origin: { x: 1, y: 0.8 } });
+                if (Date.now() < end) { requestAnimationFrame(frame); }
+            }());
+        }
+    </script>
+</body>
+</html>
